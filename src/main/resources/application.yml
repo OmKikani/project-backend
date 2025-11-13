@@ -1,0 +1,69 @@
+spring:
+  application:
+    name: swetlox
+  profiles:
+    active:
+      - dev
+  mail:
+    host: smtp.gmail.com
+    port: 465
+    username: ${MAIL_USERNAME:noreply@example.com}
+    password: ${MAIL_PASSWORD:password}
+    properties:
+      mail:
+        smtp:
+          auth: true              # Enable SMTP authentication
+          starttls:
+            enable: false        # Disable TLS for port 465
+          ssl:
+            enable: true         # Enable SSL for port 465
+            trust: "*"           # Trust all hosts
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+      default:
+        encoding: UTF-8
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 1GB
+      max-request-size: 1GB
+      file-size-threshold: 2KB
+
+server:
+  port: 9000
+  servlet:
+    context-path: "/swetlox"
+
+jwt:
+  secret: w7sF7KhZj9UQj5lZ+3O7JH8c4u/D8AeO4jW9F9K4HJk=
+  expiry-time: 100000000
+  issuer: "swetlox"
+
+default:
+  capacity:
+    page:
+      size: 6
+
+oAuth2:
+  github:
+    clientId: 
+    client-secret: 
+    token-uri: https://github.com/login/oauth/access_token
+    fetch-data-uri: https://api.github.com/user
+    oauth2-login-uri: https://github.com/login/oauth/authorize
+  google:
+    clientId: 
+    client-secret: 
+    token-uri: https://oauth2.googleapis.com/token
+    fetch-data-uri: https://www.googleapis.com/oauth2/v3/userinfo
+    oauth2-login-uri: https://accounts.google.com/o/oauth2/v2/auth
+
+cloudinary:
+  mock: true  # Set to false when you have real Cloudinary credentials
+  cloud_name: ${CLOUDINARY_CLOUD_NAME:mock_cloud}
+  api_key: ${CLOUDINARY_API_KEY:mock_key}
+  api_secret: ${CLOUDINARY_API_SECRET:mock_secret} 
+swetlox:
+  fronted-path: "http://localhost:3000"  # Change this to your frontend URL if different

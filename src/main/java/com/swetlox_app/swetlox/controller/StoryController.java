@@ -1,0 +1,127 @@
+package com.swetlox_app.swetlox.controller;
+
+import com.swetlox_app.swetlox.allenum.EntityType;
+import com.swetlox_app.swetlox.allenum.MediaType;
+import com.swetlox_app.swetlox.dto.comment.CommentRequestDto;
+import com.swetlox_app.swetlox.dto.comment.CommentResponseDto;
+import com.swetlox_app.swetlox.dto.like.LikeResponseDto;
+import com.swetlox_app.swetlox.dto.reel.ReelResponseDto;
+import com.swetlox_app.swetlox.dto.story.StoryRequestDto;
+import com.swetlox_app.swetlox.entity.User;
+import com.swetlox_app.swetlox.dto.story.StoryResponseDto;
+import com.swetlox_app.swetlox.service.CommentService;
+import com.swetlox_app.swetlox.service.StoryService;
+import com.swetlox_app.swetlox.service.UserService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/v1/api/story")
+public class StoryController {
+
+    private final StoryService storyService;
+    private final UserService userService;
+    private final CommentService commentService;
+
+    @PostMapping("/save")
+    public ResponseEntity<?> saveStory(
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "file", required = false) MultipartFile singleFile,
+            @RequestParam(value = "mediaTypes", required = false) List<MediaType> mediaTypes,
+            @RequestParam(value = "mediaType", required = false, defaultValue = "IMAGE") MediaType singleMediaType,
+            @RequestHeader("Authorization") String authToken) {
+        
+        User authUser = userService.getAuthUser(authToken);
+        
+        // Handle both single file and multiple files
+        List<MultipartFile> fileList = files;
+        if (fileList == null || fileList.isEmpty()) {
+            if (singleFile != null) {
+                fileList = List.of(singleFile);
+            } else {
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Bad Request",
+                    "message", "At least one file is required",
+                    "status", 400
+                ));
+            }
+        }
+        
+        // Handle media types
+        List<MediaType> mediaTypeList = mediaTypes;
+        if (mediaTypeList == null || mediaTypeList.isEmpty()) {
+            // Use single media type for all files if provided
+            mediaTypeList = new java.util.ArrayList<>();
+            for (int i = 0; i < fileList.size(); i++) {
+                mediaTypeList.add(singleMediaType);
+            }
+        }
+        
+        // Validate that we have same number of files and media types
+        if (fileList.size() != mediaTypeList.size()) {
+            return ResponseEntity.badRequest().body(Map.of(
+                "error", "Bad Request",
+                "message", "Number of files and mediaTypes must match",
+                "status", 400
+            ));
+        }
+        
+        storyService.createStory(fileList, mediaTypeList, authUser.getId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+            "message", "Story created successfully",
+            "status", 201
+        ));
+    }
+
+    @GetMapping("/get-connection-story")
+    public ResponseEntity<?> getConnectionStory(@RequestParam(value = "self",defaultValue = "false") boolean isSelf,@RequestHeader("Authorization") String authToken){
+        User authUser = userService.getAuthUser(authToken);
+        if(isSelf){
+            StoryResponseDto selfStory = storyService.getSelfStory(authUser);
+            return ResponseEntity.ok(selfStory);
+        }
+        List<StoryResponseDto> connectionStory = storyService.getConnectionStory(authUser);
+        return ResponseEntity.ok(connectionStory);
+    }
+
+    @PostMapping("/comment")
+    public void doComment(@RequestBody CommentRequestDto commentRequestDto,@RequestHeader("Authorization") String authToken){
+        storyService.comment(commentRequestDto,authToken);
+    }
+
+    @PostMapping("/like/{storyId}")
+    public ResponseEntity<?> likeStory(@PathVariable("storyId") String storyId,@RequestHeader("Authorization") String token){
+        storyService.likeStory(storyId,token);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @PostMapping("/unlike/{storyId}")
+    public ResponseEntity<String> unlikeStory(@PathVariable("storyId") String storyId,@RequestHeader("Authorization") String token){
+        boolean isUnlike = storyService.unlike(storyId, token);
+        if(isUnlike) return ResponseEntity.ok("unlike successFull");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+    }
+
+    @GetMapping("/like/{storyId}")
+    public ResponseEntity<Page<LikeResponseDto>> getLikeInfo(@PathVariable("storyId") String storyId, @RequestParam("pageNum") Integer pageNum, @RequestHeader("Authorization") String token){
+        Page<LikeResponseDto> likeResponseDtoPage = storyService.getLikeResponseDtoByEntityId(storyId, pageNum);
+        return ResponseEntity.ok(likeResponseDtoPage);
+    }
+
+
+    @GetMapping("/comment/{entityId}")
+    public ResponseEntity<Page<CommentResponseDto>> getComment(@PathVariable("entityId") String entityId,@RequestParam(value = "pageNum",required = false,defaultValue = "0") Integer pageNum){
+        Page<CommentResponseDto> commentResponseDtoList = commentService.getCommentByEntityId(entityId, pageNum);
+        return ResponseEntity.ok(commentResponseDtoList);
+    }
+
+
+}
